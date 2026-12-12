@@ -91,16 +91,18 @@ def make_batch_writer(cfg: dict, bronze, status_path, expected: int | None, fore
     return write_batch, state
 
 
-def ingest_plain(stream, bronze, checkpoint) -> None:
+def ingest_plain(stream, bronze, checkpoint, timeout: int) -> None:
     """Ingestion sans code Python dans le micro-batch : écriture Parquet directe (compatible Spark Connect).
 
     Sur Databricks serverless, awaitTermination() peut ne jamais rendre la main alors que tout est écrit :
-    on surveille donc l'état de la requête et on l'arrête dès que le micro-batch est validé."""
+    on surveille donc l'état de la requête : arrêt dès que le micro-batch est validé, ou après `timeout` secondes."""
     query = (stream.withColumn("week", F.to_date("week")).writeStream.format("parquet")
              .option("checkpointLocation", str(checkpoint)).trigger(availableNow=True).start(str(bronze)))
+    deadline = time.time() + timeout
     while not query.awaitTermination(5):
         status = query.status
-        if query.lastProgress and not status["isTriggerActive"] and not status["isDataAvailable"]:
+        idle = query.lastProgress and not status["isTriggerActive"] and not status["isDataAvailable"]
+        if idle or time.time() > deadline:
             query.stop()
             break
 
@@ -146,7 +148,7 @@ def run(cfg: dict, live: bool) -> None:
         if live:
             shutil.rmtree(bronze, ignore_errors=True)
             shutil.rmtree(checkpoint, ignore_errors=True)
-        ingest_plain(stream, bronze, checkpoint)
+        ingest_plain(stream, bronze, checkpoint, cfg["streaming"]["ingest_timeout_seconds"])
         if live:
             replay(spark, bronze, status, state, forecaster)
     else:

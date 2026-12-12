@@ -30,6 +30,7 @@ extraction:
 
 streaming:
   files_per_trigger: 1       # démo live : une semaine à la fois
+  ingest_timeout_seconds: 240   # Databricks : arrêt forcé du flux d'ingestion passé ce délai
   bulk_files_per_trigger: 1000  # chargement complet : toutes les semaines en un seul micro-batch
   feeder_delay_seconds: 1    # délai entre deux dépôts de fichiers
   demo_weeks: 12             # nombre de semaines rejouées dans la démo live
