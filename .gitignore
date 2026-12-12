@@ -8,3 +8,6 @@ web/.env.local
 web/next-env.d.ts
 *.tsbuildinfo
 .ipynb_checkpoints/
+
+notebooks/*Databricks.html
+notebooks/*Databricks_files/

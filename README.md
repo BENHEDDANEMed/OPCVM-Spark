@@ -63,6 +63,10 @@ L'API lance en tâche de fond `src/update.py` (réglages dans `config.yaml`, sec
 
 Sans nouveauté, rien n'est recalculé (« Déjà à jour »). Vérifié sur une copie de travail : ajout d'une semaine → 1 semaine ingérée, 3 342 → 3 348 lignes gold, modèle réentraîné avec les mêmes résultats que le pipeline complet. En ligne de commande : `python src/update.py` (ou `--no-download`).
 
+## Reporting Power BI
+
+`src/export.py` écrit 5 CSV dans `data/results/powerbi/` (relancé à chaque mise à jour automatique). Un rapport Power BI les charge, et le site l'affiche dans la section « Reporting Power BI » : en iframe si le rapport est publié (`NEXT_PUBLIC_POWERBI_URL`), sinon sous forme de captures des deux pages (voir `POWERBI.md`). Le rapport publié ne se rafraîchit pas seul : il faut l'actualiser et le republier après de nouvelles semaines.
+
 ## Flux en direct (micro-batchs)
 
 Le bouton « Lancer le flux » de l'interface rejoue les 12 dernières semaines (`streaming.demo_weeks`) : `feeder.py` dépose un fichier par seconde, Structured Streaming (`processingTime` = 1 s) les ingère un par un. **À chaque semaine reçue, Spark recalcule les variables (Spark SQL), applique le modèle MLlib sauvegardé et publie la prévision de la semaine suivante** ; une semaine plus tard, la prévision est comparée à la réalité (compteur « sens bien prévu »). Le flux est simulé et traité par micro-batchs, pas en temps réel strict ; l'historique d'avant la démo sert d'échauffement aux retards. Le rejeu est déterministe (mêmes fichiers, même modèle, graine fixe) : chaque lancement donne les mêmes chiffres. Sur 12 semaines (≈ 55 prévisions) l'échantillon est petit : le taux de réussite affiché n'est pas une mesure de performance fiable, celle-ci est dans le tableau des résultats (jeu de test, 555 observations).
@@ -117,7 +121,9 @@ Le même code (`src/`) tourne sur Databricks ; le notebook `notebooks/opcvm_data
 
 **Adaptations faites pour Databricks** : chemins dans le Volume (variable `OPCVM_BASE`), session Spark fournie par la plateforme, trigger `availableNow` seul (le serverless n'accepte pas `processingTime`), noms des variables calculés sans métadonnées Spark (absentes avec Spark Connect).
 
-**Vérifié / non vérifié** : le chemin Databricks (drapeau serverless, base type Volume, zip, `availableNow` partout) a été exécuté en local de bout en bout, avec les mêmes résultats (forêt aléatoire RMSE 3,868 ; rejeu 28/55). Il n'a pas encore tourné sur un vrai workspace Databricks ; l'installation des bibliothèques (`%pip`) et les droits Unity Catalog sont à confirmer lors du premier lancement.
+**Vérifié** : le notebook a été exécuté de bout en bout sur Databricks Free Edition (calcul serverless, données dans un Volume) : ingestion Structured Streaming, Spark SQL, MLlib, rejeu avec prévision. En local, le même code donne : forêt aléatoire RMSE 3,868 ; rejeu 28/55.
+
+**Difficultés rencontrées sur Databricks (serverless = Spark Connect)** : `foreachBatch` ne peut pas capturer la session Spark ni le modèle (ingestion réécrite en Parquet direct + rejeu Python) ; la requête de streaming pouvait ne pas se terminer sur un Volume (arrêt forcé après `ingest_timeout_seconds`) ; un checkpoint laissé par un essai raté faisait croire que tout était déjà ingéré (réinitialisé si la table bronze est vide).
 
 ## Outils d'IA utilisés
 

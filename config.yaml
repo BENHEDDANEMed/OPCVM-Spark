@@ -14,6 +14,7 @@ paths:
   bronze: data/lake/bronze   # données ingérées par le streaming
   gold: data/lake/gold       # table de features pour le modèle
   results: data/results      # sorties du ML (JSON / Parquet)
+  powerbi: data/results/powerbi   # CSV prêts à charger dans Power BI
   live_in: data/live/in      # démo temps réel : dossier surveillé
   live_checkpoint: data/live/checkpoint
   live_bronze: data/live/bronze

@@ -10,6 +10,7 @@ import argparse
 from datetime import date
 
 import collect
+import export
 import extract
 import feeder
 import streaming
@@ -40,6 +41,7 @@ def run_update(cfg: dict, download: bool = True) -> dict:
         streaming.run(cfg, live=False)
         transform.main()
         train.main()
+        export.main()
     return {"new_weeks": new, "data_through": max(staged) if staged else None}
 
 

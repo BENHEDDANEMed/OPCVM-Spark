@@ -2,6 +2,7 @@ import { ForecastPanel } from "@/components/ForecastPanel";
 import { Hero } from "@/components/Hero";
 import { LivePanel } from "@/components/LivePanel";
 import { ModelsPanel } from "@/components/ModelsPanel";
+import { PowerBIPanel } from "@/components/PowerBIPanel";
 import { RegimesPanel } from "@/components/RegimesPanel";
 import { Section, Shell } from "@/components/Shell";
 import { DataProvider } from "@/lib/data";
@@ -11,6 +12,7 @@ const SECTIONS: (Section & { hint: string; Panel: () => React.JSX.Element })[] =
   { id: "previsions", title: "Prévisions", icon: "trend", hint: "Choisissez une catégorie pour comparer le réel et le prévu.", Panel: ForecastPanel },
   { id: "modeles", title: "Modèles", icon: "bars", hint: "Trois modèles Spark MLlib face à deux références simples.", Panel: ModelsPanel },
   { id: "regimes", title: "Régimes de marché", icon: "rings", hint: "Les semaines se regroupent selon la direction des flux.", Panel: RegimesPanel },
+  { id: "reporting", title: "Reporting Power BI", icon: "table", hint: "Le même résultat Spark, exploré dans un rapport Power BI interactif.", Panel: PowerBIPanel },
 ];
 const NAV: Section[] = [{ id: "vue", title: "Vue d'ensemble", icon: "grid" }, ...SECTIONS];
 
