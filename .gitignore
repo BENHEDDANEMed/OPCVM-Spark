@@ -1,0 +1,10 @@
+data/
+__pycache__/
+*.log
+.pytest_cache/
+web/node_modules/
+web/.next/
+web/.env.local
+web/next-env.d.ts
+*.tsbuildinfo
+.ipynb_checkpoints/

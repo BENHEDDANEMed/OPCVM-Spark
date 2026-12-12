@@ -1,0 +1,69 @@
+# Configuration unique du projet : aucun chemin, seuil ou hyperparamètre n'est codé en dur ailleurs.
+
+portal:
+  api: https://data.gov.ma/data/api/3/action
+  dataset_pattern: "stat-hebdo-opcvm-{year}"   # une fiche par année sur data.gov.ma
+  years: [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+  user_agent: Mozilla/5.0
+
+paths:
+  raw: data/raw              # fichiers hebdomadaires bruts (xls/xlsx)
+  staging: data/staging      # un CSV propre par semaine (extraction)
+  stream_in: data/stream_in  # dossier surveillé par Structured Streaming
+  checkpoint: data/checkpoint
+  bronze: data/lake/bronze   # données ingérées par le streaming
+  gold: data/lake/gold       # table de features pour le modèle
+  results: data/results      # sorties du ML (JSON / Parquet)
+  live_in: data/live/in      # démo temps réel : dossier surveillé
+  live_checkpoint: data/live/checkpoint
+  live_bronze: data/live/bronze
+
+extraction:
+  columns: [category, n_funds, net_assets, share_pct, var_week, var_month, var_year]
+  extra_columns: [index_level, index_var_week, subscriptions, redemptions]   # blocs indices + flux
+  markers:                            # titres des blocs dans la feuille
+    assets: "Actif net par cat"
+    index: "Indices de performance"
+    flows: "Souscriptions et rachats"
+  total_label: total                  # ligne de total (comparaison insensible à la casse)
+  date_regex: '(?<!\d)(\d{2})\D{0,3}(\d{2})\D{0,3}(\d{4}|\d{2})(?!\d)'   # jj mm aaaa dans le nom du fichier (séparateurs variables)
+
+streaming:
+  files_per_trigger: 1       # démo live : une semaine à la fois
+  bulk_files_per_trigger: 100  # chargement complet : paquets de 100 semaines
+  feeder_delay_seconds: 1    # délai entre deux dépôts de fichiers
+  demo_weeks: 12             # nombre de semaines rejouées dans la démo live
+  status_file: stream_status.json   # progression lue par l'API (dans paths.results)
+
+spark:
+  app_name: opcvm-spark
+  master: local[*]
+  shuffle_partitions: 4
+
+features:
+  lagged: [var_week, net_flow_pct, index_var_week]   # variables dont on calcule retards et moyennes
+  lags: [1, 2, 3, 4]         # retards (semaines)
+  rolling_windows: [4, 12]   # moyennes glissantes (semaines)
+  target: var_week_next      # variation de la semaine suivante
+
+ml:
+  seed: 42
+  ablation_prefixes: [net_flow, subscriptions, index_]   # variables retirées pour mesurer leur apport
+  test_fraction: 0.2         # derniers 20 % du temps = test (découpage chronologique)
+  exclude_categories: [Contractuel]   # <10 fonds, variations extrêmes (±100 %) : non prévisible, voir limites
+  main_model: Forêt aléatoire   # modèle servi par l API ; choisi après comparaison (voir README, limites)
+  linear: {reg_param: 0.1}
+  rf: {num_trees: 100, max_depth: 5}
+  gbt: {max_iter: 60, max_depth: 3, step_size: 0.05, loss_type: absolute}   # perte absolue = robuste aux valeurs extrêmes
+  kmeans: {k: 3}
+
+update:                     # mise à jour automatique (lancée par l'API)
+  auto: true
+  startup_delay_seconds: 60
+  interval_minutes: 60
+  recent_years: 2           # seules les fiches des N dernières années sont revérifiées
+
+api:
+  host: 127.0.0.1
+  port: 8000
+  cors_origins: ["http://localhost:3000"]

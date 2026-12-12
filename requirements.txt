@@ -1,0 +1,8 @@
+pyspark>=4.0
+pyyaml
+requests
+pandas
+xlrd          # lecture des anciens .xls
+openpyxl      # lecture des .xlsx
+fastapi
+uvicorn
