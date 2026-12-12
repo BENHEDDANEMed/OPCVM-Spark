@@ -98,6 +98,7 @@ display(bronze.orderBy("week", "category").limit(12))
 # MAGIC Les fenêtres `LAG` / `AVG` / `LEAD` construisent les retards, les moyennes glissantes et la cible (variation de la semaine suivante).
 
 # COMMAND ----------
+bronze = spark.read.parquet(str(path_of(cfg, "bronze")))   # relu ici : cette cellule marche même si la précédente a été interrompue
 bronze.createOrReplaceTempView("bronze")
 display(spark.sql("""
     SELECT category,
