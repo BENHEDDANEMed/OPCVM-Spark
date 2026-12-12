@@ -10,6 +10,7 @@ Spark surveille un dossier ; chaque nouveau CSV hebdomadaire est ajouté à la t
 """
 import argparse
 import json
+import shutil
 import time
 
 from pyspark.ml import PipelineModel
@@ -41,10 +42,13 @@ class LiveForecaster:
         start = weeks[-cfg["streaming"]["demo_weeks"]]
         self.history = spark.read.parquet(str(path_of(cfg, "bronze"))).filter(F.col("week") < F.lit(start).cast("date"))
         self.previous: dict[str, float] = {}      # prévision faite la semaine précédente
+        self.upto = None                          # rejeu sans foreachBatch : ne voir que les semaines <= upto
 
     def forecast(self) -> dict[str, float]:
         """Prévision pour chaque catégorie, à partir de la dernière semaine reçue."""
         live = self.spark.read.parquet(str(self.live_bronze))
+        if self.upto:
+            live = live.filter(F.col("week") <= F.lit(self.upto).cast("date"))
         gold = build_gold(self.spark, self.cfg, self.history.unionByName(live))
         latest = gold.agg(F.max("week")).first()[0]
         target = self.cfg["features"]["target"]
@@ -87,6 +91,26 @@ def make_batch_writer(cfg: dict, bronze, status_path, expected: int | None, fore
     return write_batch, state
 
 
+def ingest_plain(stream, bronze, checkpoint) -> None:
+    """Ingestion sans code Python dans le micro-batch : écriture Parquet directe (compatible Spark Connect)."""
+    (stream.withColumn("week", F.to_date("week")).writeStream.format("parquet")
+     .option("checkpointLocation", str(checkpoint)).trigger(availableNow=True).start(str(bronze)).awaitTermination())
+
+
+def replay(spark, bronze, status, state: dict, forecaster) -> None:
+    """Rejoue les semaines ingérées une à une : prévision, puis comparaison à la réalité la semaine suivante."""
+    rows = spark.read.parquet(str(bronze)).collect()
+    for week in sorted({str(r["week"]) for r in rows}):
+        this_week = [r for r in rows if str(r["week"]) == week]
+        state["points"].append({"week": week, "total": sum(r["net_assets"] or 0.0 for r in this_week)})
+        if forecaster:
+            forecaster.upto = week
+            forecaster.step(week, {r["category"]: r["var_week"] for r in this_week if r["var_week"] is not None}, state)
+        state["ingested"] += 1
+    state["state"] = "done"
+    status.write_text(json.dumps(state), encoding="utf-8")
+
+
 def run(cfg: dict, live: bool) -> None:
     spark = get_spark(cfg)
     src = path_of(cfg, "live_in" if live else "stream_in")
@@ -104,21 +128,27 @@ def run(cfg: dict, live: bool) -> None:
     model_ready = (path_of(cfg, "results") / "model").exists()
     forecaster = LiveForecaster(spark, cfg, bronze) if live and model_ready else None
     writer, state = make_batch_writer(cfg, bronze, status, expected, forecaster)
-    # Démo live : micro-batch chaque seconde en local ; sur Databricks serverless seul availableNow existe :
-    # les fichiers déjà déposés sont alors traités un par un (files_per_trigger = 1), sans attente entre eux.
-    trigger = {"processingTime": "1 second"} if live and not ON_DATABRICKS else {"availableNow": True}
-    query = (stream.writeStream.foreachBatch(writer)
-             .option("checkpointLocation", str(checkpoint)).trigger(**trigger).start())
 
-    if live:
+    if ON_DATABRICKS or not live:
+        # Spark Connect (serverless) : foreachBatch s'exécute côté serveur et ne peut pas porter la session Spark
+        # ni le modèle. On ingère en streaming (availableNow, Parquet direct), puis on rejoue en Python.
+        if live:
+            shutil.rmtree(bronze, ignore_errors=True)
+            shutil.rmtree(checkpoint, ignore_errors=True)
+        ingest_plain(stream, bronze, checkpoint)
+        if live:
+            replay(spark, bronze, status, state, forecaster)
+    else:
+        # Démo live locale : micro-batch chaque seconde, prévision recalculée à chaque semaine reçue.
+        query = (stream.writeStream.foreachBatch(writer).option("checkpointLocation", str(checkpoint))
+                 .trigger(processingTime="1 second").start())
         while query.isActive and state["ingested"] < expected:
             time.sleep(0.5)
         query.stop()
         state["state"] = "done"
         status.write_text(json.dumps(state), encoding="utf-8")
-    else:
-        query.awaitTermination()
-    print(f"Ingestion terminée : {state['ingested']} semaines -> {bronze}")
+    n = spark.read.parquet(str(bronze)).select("week").distinct().count()
+    print(f"Ingestion terminée : {n} semaines -> {bronze}")
 
 
 if __name__ == "__main__":
