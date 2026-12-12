@@ -80,7 +80,7 @@ print(len(list(staging.glob("*.csv"))), "semaines prêtes dans", staging)
 # MAGIC %md
 # MAGIC ## 2. Ingestion — Spark Structured Streaming
 # MAGIC Les CSV sont déposés dans un dossier surveillé ; Spark les ajoute à la table **bronze** par micro-batchs.
-# MAGIC Le trigger `availableNow` traite tout ce qui est arrivé, par paquets de 100 fichiers.
+# MAGIC Le trigger `availableNow` traite tout ce qui est arrivé, en un seul paquet (`bulk_files_per_trigger` dans `config.yaml`).
 
 # COMMAND ----------
 import feeder

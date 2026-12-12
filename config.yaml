@@ -30,7 +30,7 @@ extraction:
 
 streaming:
   files_per_trigger: 1       # démo live : une semaine à la fois
-  bulk_files_per_trigger: 100  # chargement complet : paquets de 100 semaines
+  bulk_files_per_trigger: 1000  # chargement complet : toutes les semaines en un seul micro-batch
   feeder_delay_seconds: 1    # délai entre deux dépôts de fichiers
   demo_weeks: 12             # nombre de semaines rejouées dans la démo live
   status_file: stream_status.json   # progression lue par l'API (dans paths.results)
