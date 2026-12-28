@@ -128,3 +128,8 @@ Le même code (`src/`) tourne sur Databricks ; le notebook `notebooks/opcvm_data
 ## Outils d'IA utilisés
 
 Claude (Anthropic) a aidé à écrire le code et ce README ; les résultats proviennent des scripts ci-dessus.
+
+## Crédits
+
+Projet d'équipe — dépôt : [BENHEDDANEMed/OPCVM-Spark](https://github.com/BENHEDDANEMed/OPCVM-Spark).
+Contributeurs : BENHEDDANEMed ([@BENHEDDANEMed](https://github.com/BENHEDDANEMed)), Zineb BAQLOUL ([@BAQLOULZINEB](https://github.com/BAQLOULZINEB)).
